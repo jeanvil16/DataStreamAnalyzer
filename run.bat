@@ -1,0 +1,3 @@
+@echo off
+echo Starting Data Stream Analyzer...
+java -cp "bin;lib\gson-2.8.9.jar" com.datalog.Main

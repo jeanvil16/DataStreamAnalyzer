@@ -1,0 +1,9 @@
+bin/
+target/
+.git/
+.gitignore
+*.md
+README.md
+pom.xml
+compile.bat
+run.bat

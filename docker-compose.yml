@@ -1,0 +1,11 @@
+version: '3.8'
+
+services:
+  datalog-analyzer:
+    build: .
+    container_name: data-stream-analyzer
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    environment:
+      - JAVA_OPTS=-Xmx512m

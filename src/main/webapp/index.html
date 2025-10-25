@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Stream Analyzer - Log Analysis Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #4a6fa5;
+            --secondary-color: #6b8cae;
+            --background-color: #f5f7fa;
+            --text-color: #333;
+            --card-bg: #ffffff;
+            --border-color: #e1e4e8;
+            --error-color: #e74c3c;
+            --warning-color: #f39c12;
+            --success-color: #27ae60;
+            --info-color: #3498db;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 30px 0;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        header h1 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+
+        header p {
+            color: var(--secondary-color);
+            font-size: 1.1rem;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-card h3 {
+            color: var(--secondary-color);
+            margin-bottom: 15px;
+            font-size: 1rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .charts-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-container.full-width {
+            margin-bottom: 30px;
+        }
+
+        .chart-container h2 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--border-color);
+            font-size: 1.3rem;
+        }
+
+        .log-container {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .log-container h2 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--border-color);
+            font-size: 1.3rem;
+        }
+
+        .log-entries {
+            max-height: 500px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .log-entries::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .log-entries::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .log-entries::-webkit-scrollbar-thumb {
+            background: var(--secondary-color);
+            border-radius: 4px;
+        }
+
+        .log-entry {
+            padding: 10px;
+            margin-bottom: 8px;
+            border-left: 3px solid var(--info-color);
+            background: white;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            color: #444;
+        }
+
+        .log-entry.error {
+            border-left-color: var(--error-color);
+            background: #fee;
+        }
+
+        .log-entry.warning {
+            border-left-color: var(--warning-color);
+            background: #fef9e7;
+        }
+
+        .log-entry.info {
+            border-left-color: var(--info-color);
+        }
+
+        .log-entry.debug {
+            border-left-color: var(--success-color);
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            padding: 20px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            color: var(--secondary-color);
+        }
+
+        @media (max-width: 768px) {
+            .stats {
+                grid-template-columns: 1fr;
+            }
+            
+            .charts-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                padding: 10px;
+            }
+            
+            header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .stat-value {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Data Stream Analyzer</h1>
+            <p>Real-time Log Analysis Dashboard</p>
+        </header>
+        
+        <div class="dashboard">
+            <div class="stats">
+                <div class="stat-card">
+                    <h3>Total Logs Processed</h3>
+                    <p id="totalLogs" class="stat-value">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Unique Users</h3>
+                    <p id="uniqueUsers" class="stat-value">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Error Count</h3>
+                    <p id="errorCount" class="stat-value">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Warning Count</h3>
+                    <p id="warningCount" class="stat-value">0</p>
+                </div>
+            </div>
+
+            <div class="charts-row">
+                <div class="chart-container">
+                    <h2>User Activity Distribution</h2>
+                    <canvas id="userActivityChart"></canvas>
+                </div>
+
+                <div class="chart-container">
+                    <h2>Log Level Distribution</h2>
+                    <canvas id="logLevelChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-container full-width">
+                <h2>Action Types</h2>
+                <canvas id="actionChart"></canvas>
+            </div>
+
+            <div class="log-container">
+                <h2>Recent Log Entries</h2>
+                <div id="logEntries" class="log-entries"></div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Data Stream Analyzer - Java OOP Project | Last Updated: <span id="lastUpdate">--</span></p>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize charts
+            const userActivityCtx = document.getElementById('userActivityChart').getContext('2d');
+            const userActivityChart = new Chart(userActivityCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Activity Count',
+                        data: [],
+                        backgroundColor: 'rgba(74, 111, 165, 0.7)',
+                        borderColor: 'rgba(74, 111, 165, 1)',
+                        borderWidth: 2,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+
+            const logLevelCtx = document.getElementById('logLevelChart').getContext('2d');
+            const logLevelChart = new Chart(logLevelCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: [
+                            'rgba(52, 152, 219, 0.7)',
+                            'rgba(243, 156, 18, 0.7)',
+                            'rgba(231, 76, 60, 0.7)',
+                            'rgba(39, 174, 96, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(52, 152, 219, 1)',
+                            'rgba(243, 156, 18, 1)',
+                            'rgba(231, 76, 60, 1)',
+                            'rgba(39, 174, 96, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+
+            const actionCtx = document.getElementById('actionChart').getContext('2d');
+            const actionChart = new Chart(actionCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Action Count',
+                        data: [],
+                        backgroundColor: 'rgba(107, 140, 174, 0.2)',
+                        borderColor: 'rgba(107, 140, 174, 1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 5,
+                        pointBackgroundColor: 'rgba(107, 140, 174, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Function to update the dashboard
+            function updateDashboard() {
+                fetch('http://localhost:8080/api/analysis')
+                    .then(response => response.json())
+                    .then(data => {
+                        // Update stats
+                        document.getElementById('totalLogs').textContent = data.totalLogsProcessed;
+                        document.getElementById('uniqueUsers').textContent = data.uniqueUsers;
+                        
+                        // Update error and warning counts
+                        const errorCount = data.logLevels['ERROR'] || 0;
+                        const warningCount = data.logLevels['WARN'] || 0;
+                        document.getElementById('errorCount').textContent = errorCount;
+                        document.getElementById('warningCount').textContent = warningCount;
+
+                        // Update user activity chart
+                        const users = Object.keys(data.userActivity).slice(0, 10);
+                        const userActivity = users.map(user => data.userActivity[user]);
+                        
+                        userActivityChart.data.labels = users;
+                        userActivityChart.data.datasets[0].data = userActivity;
+                        userActivityChart.update();
+
+                        // Update log level chart
+                        const logLevels = Object.keys(data.logLevels);
+                        const logLevelCounts = Object.values(data.logLevels);
+                        
+                        logLevelChart.data.labels = logLevels;
+                        logLevelChart.data.datasets[0].data = logLevelCounts;
+                        logLevelChart.update();
+
+                        // Update action chart
+                        const actions = Object.keys(data.actionCounts);
+                        const actionCounts = Object.values(data.actionCounts);
+                        
+                        actionChart.data.labels = actions;
+                        actionChart.data.datasets[0].data = actionCounts;
+                        actionChart.update();
+
+                        // Update log entries
+                        const logContainer = document.getElementById('logEntries');
+                        logContainer.innerHTML = data.recentLogs
+                            .reverse()
+                            .map(log => {
+                                let className = 'log-entry';
+                                if (log.includes('[ERROR]')) className += ' error';
+                                else if (log.includes('[WARN]')) className += ' warning';
+                                else if (log.includes('[INFO]')) className += ' info';
+                                else if (log.includes('[DEBUG]')) className += ' debug';
+                                
+                                return '<div class="' + className + '">' + escapeHtml(log) + '</div>';
+                            })
+                            .join('');
+
+                        // Update last update time
+                        const now = new Date();
+                        document.getElementById('lastUpdate').textContent = now.toLocaleTimeString();
+                    })
+                    .catch(error => {
+                        console.error('Error fetching data:', error);
+                        document.getElementById('lastUpdate').textContent = 'Connection Error';
+                    });
+            }
+
+            // Helper function to escape HTML
+            function escapeHtml(text) {
+                const map = {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                };
+                return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+            }
+
+            // Update dashboard every 2 seconds
+            updateDashboard();
+            setInterval(updateDashboard, 2000);
+        });
+    </script>
+</body>
+</html>
